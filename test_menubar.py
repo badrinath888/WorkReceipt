@@ -349,3 +349,29 @@ class Ui(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuickActionsRefreshWidget(unittest.TestCase):
+    """Found in the real macOS app: the popover's Refresh and Mark-as-seen left the counts stale until the 60 s timer."""
+    def run_action(self, action):
+        import threading, menubar
+        from desktop import main as dm
+        woke, calls, done = [], [], threading.Event()
+        class Win:
+            def show(self): calls.append("show")
+            def run_js(self, js): calls.append(js)
+        old, old_seen = menubar.ON_CHANGED, menubar.mark_seen
+        menubar.ON_CHANGED = lambda: (woke.append(action), done.set())
+        menubar.mark_seen = lambda *a: calls.append("mark_seen")
+        try:
+            dm.make_menu_action(Win())(action); self.assertTrue(done.wait(5), "widget was not told to refresh")
+        finally:
+            menubar.ON_CHANGED, menubar.mark_seen = old, old_seen
+        return calls
+
+    def test_refresh_and_mark_seen_wake_the_widget(self):
+        for a in ("refresh", "mark_seen"):
+            self.run_action(a)
+
+    def test_refresh_does_not_raise_the_main_window(self):
+        self.assertNotIn("show", self.run_action("refresh"))
