@@ -145,8 +145,10 @@ def make_menu_action(win):
     import menubar
 
     def work(action):
-        if action == "mark_seen":
-            menubar.mark_seen()
+        if action in ("mark_seen", "refresh"):       # widget-only actions: rescan now (counts), do not raise the main window
+            if action == "mark_seen":
+                menubar.mark_seen()
+            menubar.changed()
             return
         win.show()
         cmd = menubar.ACTION_CMD.get(action)
